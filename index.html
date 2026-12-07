@@ -518,10 +518,23 @@
       let fullReply = "";
       try {
         if (isChromeOSMode) {
-          if (!webEngine) { aiDiv.textContent = "Click Connect VaultOS Folder in the Files tab first to load the offline AI model."; return; }
-          fullReply = await webEngine.createChatCompletion([sysMsg, ...chatHistory], { nPredict: 512, sampling: { temp: 0.7 }, onNewToken: (t, p, cur) => { aiDiv.textContent = cur; document.getElementById("chatBox").scrollTop = document.getElementById("chatBox").scrollHeight; } });
-          aiDiv.textContent = fullReply; if (fullReply) chatHistory.push({ role: "assistant", content: fullReply }); return;
+          if (!webEngine) {
+            aiDiv.textContent = "Offline CPU AI is still loading from your Slab drive—wait until the top pill says ChromeOS Ready.";
+            return;
+          }
+          fullReply = await webEngine.createChatCompletion([sysMsg, ...chatHistory], {
+            nPredict: 512,
+            sampling: { temp: 0.7 },
+            onNewToken: (t, piece, currentText) => {
+              aiDiv.textContent = currentText;
+              document.getElementById("chatBox").scrollTop = document.getElementById("chatBox").scrollHeight;
+            }
+          });
+          aiDiv.textContent = fullReply;
+          if (fullReply) chatHistory.push({ role: "assistant", content: fullReply });
+          return;
         }
+
         const res = await fetch("http://localhost:11434/api/chat", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ model: activeModel, messages: [sysMsg, ...chatHistory], stream: true })
@@ -538,7 +551,9 @@
           }
         }
         if (fullReply) chatHistory.push({ role: "assistant", content: fullReply });
-      } catch (e) { aiDiv.textContent = "Could not reach Ollama engine."; }
+      } catch (e) {
+        aiDiv.textContent = isChromeOSMode ? ("ChromeOS AI Error: " + (e.message || e)) : "Could not reach Ollama engine.";
+      }
     }
 
     async function runBenchmark() {
