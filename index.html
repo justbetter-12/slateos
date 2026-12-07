@@ -537,7 +537,8 @@
               document.getElementById("chatBox").scrollTop = document.getElementById("chatBox").scrollHeight;
             }
           });
-          fullReply = fullReply.replace(/<\|eot_id\|>|<\|end_of_text\|>/g, "").trim();
+          const rawText = typeof fullReply === "string" ? fullReply : (fullReply && (fullReply.text || fullReply.content) ? (fullReply.text || fullReply.content) : aiDiv.textContent);
+          fullReply = String(rawText || "").replace(/<\|eot_id\|>|<\|end_of_text\|>/g, "").trim();
           aiDiv.textContent = fullReply;
           if (fullReply) chatHistory.push({ role: "assistant", content: fullReply });
           return;
