@@ -522,14 +522,21 @@
             aiDiv.textContent = "Offline CPU AI is still loading from your Slab drive—wait until the top pill says ChromeOS Ready.";
             return;
           }
-          fullReply = await webEngine.createChatCompletion([sysMsg, ...chatHistory], {
+          const allMsgs = [sysMsg, ...chatHistory];
+          const promptStr = "<|begin_of_text|>" + allMsgs.map(m =>
+            `<|start_header_id|>${m.role}<|end_header_id|>\n\n${m.content}<|eot_id|>`
+          ).join("") + "<|start_header_id|>assistant<|end_header_id|>\n\n";
+
+          fullReply = await webEngine.createCompletion(promptStr, {
             nPredict: 512,
             sampling: { temp: 0.7 },
+            stopTokens: ["<|eot_id|>", "<|end_of_text|>"],
             onNewToken: (t, piece, currentText) => {
-              aiDiv.textContent = currentText;
+              aiDiv.textContent = currentText.replace(/<\|eot_id\|>|<\|end_of_text\|>/g, "");
               document.getElementById("chatBox").scrollTop = document.getElementById("chatBox").scrollHeight;
             }
           });
+          fullReply = fullReply.replace(/<\|eot_id\|>|<\|end_of_text\|>/g, "").trim();
           aiDiv.textContent = fullReply;
           if (fullReply) chatHistory.push({ role: "assistant", content: fullReply });
           return;
