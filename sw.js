@@ -1,4 +1,4 @@
-const CACHE = "slateos-v5";
+const CACHE = "slateos-v6";
 self.addEventListener("install", e => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(["./", "./index.html"])));

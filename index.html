@@ -527,18 +527,21 @@
             `<|start_header_id|>${m.role}<|end_header_id|>\n\n${m.content}<|eot_id|>`
           ).join("") + "<|start_header_id|>assistant<|end_header_id|>\n\n";
 
-          fullReply = await webEngine.createCompletion({
+          const dec = new TextDecoder();
+          let streamed = "";
+          const resObj = await webEngine.createCompletion({
             prompt: promptStr,
             nPredict: 512,
             sampling: { temp: 0.7 },
-            stopTokens: ["<|eot_id|>", "<|end_of_text|>"],
-            onNewToken: (t, piece, currentText) => {
-              aiDiv.textContent = currentText.replace(/<\|eot_id\|>|<\|end_of_text\|>/g, "");
+            onNewToken: (token, piece, currentText) => {
+              if (typeof currentText === "string") streamed = currentText;
+              else if (piece) streamed += dec.decode(piece, { stream: true });
+              aiDiv.textContent = streamed.replace(/<\|eot_id\|>|<\|end_of_text\|>/g, "");
               document.getElementById("chatBox").scrollTop = document.getElementById("chatBox").scrollHeight;
             }
           });
-          const rawText = typeof fullReply === "string" ? fullReply : (fullReply && (fullReply.text || fullReply.content) ? (fullReply.text || fullReply.content) : aiDiv.textContent);
-          fullReply = String(rawText || "").replace(/<\|eot_id\|>|<\|end_of_text\|>/g, "").trim();
+          const finalRaw = streamed || (typeof resObj === "string" ? resObj : (resObj && (resObj.text || resObj.content)) || "");
+          fullReply = String(finalRaw).replace(/<\|eot_id\|>|<\|end_of_text\|>/g, "").trim() || "(No tokens returned — try a shorter prompt)";
           aiDiv.textContent = fullReply;
           if (fullReply) chatHistory.push({ role: "assistant", content: fullReply });
           return;
