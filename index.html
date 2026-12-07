@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>SlateOS — SLAB</title>
+  <style>
+    :root {
+      --glass: rgba(18, 18, 20, 0.72);
+      --glass-strong: rgba(255, 255, 255, 0.14);
+      --border: rgba(255, 255, 255, 0.18);
+      --specular: inset 0 1px 1px rgba(255, 255, 255, 0.32), 0 20px 50px rgba(0, 0, 0, 0.65);
+      --text: #f8fafc;
+      --muted: rgba(248, 250, 252, 0.62);
+      --accent: #38bdf8;
+      --mint: #34d399;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif; }
+    body { height: 100vh; color: var(--text); overflow: hidden; display: flex; flex-direction: column; background: #000000; }
+    .orb1, .orb2 { position: fixed; border-radius: 50%; filter: blur(95px); z-index: 0; pointer-events: none; }
+    .orb1 { width: 420px; height: 420px; background: rgba(255, 255, 255, 0.06); top: -90px; left: -60px; }
+    .orb2 { width: 380px; height: 380px; background: rgba(16, 185, 129, 0.09); bottom: -80px; right: -40px; }
+
+    header {
+      position: relative; z-index: 2; margin: 16px 24px 0; padding: 12px 22px;
+      background: var(--glass); backdrop-filter: blur(28px) saturate(180%);
+      border: 1px solid var(--border); border-radius: 22px; box-shadow: var(--specular);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; letter-spacing: -0.3px; }
+    .pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 12px var(--mint); }
+
+    .tabs { display: flex; gap: 6px; background: rgba(0,0,0,0.45); padding: 5px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.1); }
+    .tab-btn {
+      background: transparent; border: none; color: var(--muted); padding: 8px 20px; border-radius: 12px;
+      font-size: 13.5px; font-weight: 600; cursor: pointer; transition: 0.2s ease;
+    }
+    .tab-btn.active {
+      background: var(--glass-strong); color: #fff;
+      box-shadow: inset 0 1px 1px rgba(255,255,255,0.4), 0 4px 14px rgba(0,0,0,0.3);
+    }
+    .pill { font-size: 12px; color: var(--mint); background: rgba(52,211,153,0.12); border: 1px solid rgba(52,211,153,0.3); padding: 6px 12px; border-radius: 99px; font-weight: 600; }
+
+    main {
+      position: relative; z-index: 2; flex: 1; margin: 16px 24px 22px;
+      background: var(--glass); backdrop-filter: blur(32px) saturate(180%);
+      border: 1px solid var(--border); border-radius: 26px; box-shadow: var(--specular);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .view { display: none; flex: 1; flex-direction: column; height: 100%; overflow: hidden; }
+    .view.active { display: flex; }
+
+    .files-wrap { padding: 26px; display: flex; flex-direction: column; gap: 20px; height: 100%; overflow-y: auto; }
+    .dropzone {
+      border: 1.5px dashed rgba(255,255,255,0.3); border-radius: 22px; padding: 34px; text-align: center;
+      background: rgba(255,255,255,0.03); transition: 0.2s; cursor: pointer;
+    }
+    .dropzone.drag { background: rgba(56,189,248,0.14); border-color: var(--accent); transform: scale(1.005); }
+    .dropzone h2 { font-size: 19px; margin-bottom: 6px; }
+    .dropzone p { color: var(--muted); font-size: 13.5px; }
+    .file-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+    .file-card {
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); border-radius: 18px;
+      padding: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.2);
+    }
+    .file-name { font-weight: 600; font-size: 14px; word-break: break-all; }
+    .file-meta { font-size: 12px; color: var(--muted); }
+    .file-actions { display: flex; gap: 6px; }
+    .btn-sm { flex: 1; padding: 7px 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.09); color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .btn-sm.ai { background: rgba(56,189,248,0.2); border-color: rgba(56,189,248,0.45); color: #7dd3fc; }
+    .btn-sm.del:hover { background: rgba(248,113,113,0.25); }
+
+    .chat-box { flex: 1; overflow-y: auto; padding: 26px 12%; display: flex; flex-direction: column; gap: 14px; }
+    .hero { margin: auto; text-align: center; max-width: 460px; }
+    .hero h1 { font-size: 26px; margin-bottom: 8px; }
+    .hero p { color: var(--muted); font-size: 14px; }
+    .msg { max-width: 78%; padding: 13px 17px; border-radius: 18px; font-size: 14px; line-height: 1.55; white-space: pre-wrap; }
+    .msg.user { align-self: flex-end; background: rgba(56,189,248,0.22); border: 1px solid rgba(56,189,248,0.4); }
+    .msg.ai { align-self: flex-start; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.14); }
+    .chat-bar { padding: 16px 12% 22px; display: flex; gap: 10px; align-items: center; }
+    select, input[type="text"] {
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); color: #fff;
+      border-radius: 14px; padding: 11px 14px; font-size: 13.5px; outline: none;
+    }
+    option { background: #121215; color: #fff; }
+    input[type="text"] { flex: 1; }
+    .send-btn { background: #fff; color: #090d16; border: none; font-weight: 700; padding: 11px 20px; border-radius: 14px; cursor: pointer; }
+
+    .settings-wrap { padding: 32px 14%; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
+    .stat-card { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.16); border-radius: 20px; padding: 22px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.25); }
+    .bar-bg { height: 12px; background: rgba(0,0,0,0.5); border-radius: 99px; overflow: hidden; margin: 14px 0 8px; border: 1px solid rgba(255,255,255,0.12); }
+    .bar-fill { height: 100%; width: 5%; background: linear-gradient(90deg, #38bdf8, #34d399); border-radius: 99px; transition: 0.4s; }
+    .row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 14px; }
+    .row:last-child { border-bottom: none; }
+  </style>
+</head>
+<body>
+  <div class="orb1"></div><div class="orb2"></div>
+
+  <header>
+    <div class="logo"><div class="pulse"></div> SlateOS <span style="color:rgba(255,255,255,0.45);font-weight:500;font-size:13px;margin-left:4px;">by SLAB</span></div>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('files', this)">Files</button>
+      <button class="tab-btn" onclick="switchTab('ai', this)">AI</button>
+      <button class="tab-btn" onclick="switchTab('settings', this)">Storage & Settings</button>
+    </div>
+    <div class="pill" id="statusPill">● Checking AI...</div>
+  </header>
+
+  <main>
+    <section id="view-files" class="view active">
+      <div class="files-wrap">
+        <div class="dropzone" id="dropzone" onclick="document.getElementById('picker').click()">
+          <input type="file" id="picker" multiple style="display:none" onchange="uploadFiles(this.files)" />
+          <div id="chromeConnectBox" style="display:none;margin-bottom:14px;"><button onclick="connectSlabFolder()" style="background:#38bdf8;color:#090d16;border:none;padding:10px 18px;border-radius:12px;font-weight:700;cursor:pointer;">📁 Connect VaultOS Folder (ChromeOS)</button></div>
+          <h2 id="dropTitle">Drop files into your Slab</h2>
+          <p>Drag & drop your files here</p>
+        </div>
+        <div class="file-grid" id="fileGrid"></div>
+      </div>
+    </section>
+
+    <section id="view-ai" class="view">
+      <div class="chat-box" id="chatBox">
+        <div class="hero" id="hero">
+          <h1>Offline Intelligence.</h1>
+          <p>Select any file from your Slab below or ask any question completely offline.</p>
+        </div>
+      </div>
+      <div class="chat-bar">
+        <select id="vaultFileSelect"><option value="">No Slab File Selected</option></select>
+        <input type="text" id="promptInput" placeholder="Ask SlateOS AI..." onkeydown="if(event.key==='Enter') sendMessage()" />
+        <button class="send-btn" id="sendBtn" onclick="sendMessage()">Send</button>
+        <button class="btn-sm" style="flex:0;padding:11px 14px;border-radius:14px;white-space:nowrap;" onclick="resetChat()">New Chat</button>
+      </div>
+    </section>
+
+    <section id="view-settings" class="view">
+      <div class="settings-wrap">
+        <div class="stat-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <h3>Slab Drive Storage</h3>
+            <span id="diskText" style="color:var(--muted);font-size:13px;">Calculating...</span>
+          </div>
+          <div class="bar-bg"><div class="bar-fill" id="diskFill"></div></div>
+          <div style="font-size:12px;color:var(--muted);" id="fileCountText">0 files stored locally on your Slab drive</div>
+        </div>
+
+        <div class="stat-card">
+          <h3 style="margin-bottom:10px;">Device & Security</h3>
+          <div class="row"><span>Host Hardware Benchmark</span><strong id="benchLabel" style="color:#fff;">Benchmarking RAM & CPU...</strong></div>
+          <div class="row"><span>Active Offline Model</span><strong id="modelLabel" style="color:var(--accent);">Detecting...</strong></div>
+          <div class="row"><span>Network Mode</span><strong id="netModeLabel" style="color:var(--mint);">Checking Network...</strong></div>
+          <div class="row"><span>Hardware Interface</span><strong>SlateOS v1.1 • SLAB Hardware</strong></div>
+        </div>
+
+        <div class="stat-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <h3>Credits & Open-Source Licenses</h3>
+            <span style="font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:99px;background:rgba(56,189,248,0.16);border:1px solid rgba(56,189,248,0.4);color:#7dd3fc;">Built with Llama</span>
+          </div>
+          <div class="row"><span>AI Model Architecture</span><strong>Meta Llama 3.2 (Llama 3.2 Community License)</strong></div>
+          <div class="row"><span>Local Inference Runtime</span><strong>Ollama &amp; wllama / llama.cpp (MIT License)</strong></div>
+          <div class="row"><span>Portable Runtime & UI</span><strong>Python (PSF License) • SlateOS by SLAB</strong></div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.5;">
+            Built with Llama. Llama 3.2 is licensed under the Llama 3.2 Community License, Copyright © Meta Platforms, Inc. All Rights Reserved. Full notices stored in NOTICE_AND_LICENSES.txt on this drive.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="fileModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.82);backdrop-filter:blur(16px);z-index:50;align-items:center;justify-content:center;padding:32px;">
+    <div style="background:#121215;border:1px solid rgba(255,255,255,0.2);border-radius:22px;width:100%;max-width:720px;max-height:80vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.85);">
+      <div style="padding:16px 22px;border-bottom:1px solid rgba(255,255,255,0.12);display:flex;justify-content:space-between;align-items:center;">
+        <strong id="modalTitle" style="font-size:15px;">File Preview</strong>
+        <button onclick="document.getElementById('fileModal').style.display='none';document.getElementById('modalBody').innerHTML='';" style="background:rgba(255,255,255,0.12);border:none;color:#fff;padding:6px 14px;border-radius:10px;cursor:pointer;font-weight:600;">Close</button>
+      </div>
+      <div id="modalBody" style="padding:20px 22px;overflow-y:auto;font-family:ui-monospace,monospace;font-size:13.5px;line-height:1.6;color:#e2e8f0;white-space:pre-wrap;"></div>
+    </div>
+  </div>
+
+  <script>
+    const isChromeOSMode = (window.location.protocol === "file:" || window.location.hostname.includes("github.io"));
+    let slabDirHandle = null, storageDirHandle = null, webEngine = null;
+    let activeModel = "llama3.2:latest";
+    let targetTags = ["llama3.2:3b", "llama3.2:latest", "3b", "llama3.2:1b"];
+    let chatHistory = [];
+
+    function switchTab(name, btn) {
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById("view-" + name).classList.add("active");
+      btn.classList.add("active");
+      refreshVault();
+    }
+
+    const dz = document.getElementById("dropzone");
+    window.addEventListener("dragover", e => e.preventDefault());
+    window.addEventListener("drop", e => e.preventDefault());
+    dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("drag"); });
+    dz.addEventListener("dragleave", () => dz.classList.remove("drag"));
+    dz.addEventListener("drop", e => {
+      e.preventDefault();
+      dz.classList.remove("drag");
+      if (e.dataTransfer && e.dataTransfer.files) uploadFiles(e.dataTransfer.files);
+    });
+
+    async function uploadFiles(fileList) {
+      if (!fileList || !fileList.length) return;
+      if (isChromeOSMode) {
+        if (!storageDirHandle) { alert("Click Connect VaultOS Folder first!"); return; }
+        for (const f of fileList) { const fh = await storageDirHandle.getFileHandle(f.name, { create: true }); const w = await fh.createWritable(); await w.write(f); await w.close(); }
+        return refreshVault();
+      }
+      const titleEl = document.getElementById("dropTitle");
+      titleEl.textContent = "Saving to Slab...";
+      try {
+        for (const f of fileList) {
+          await fetch("/api/upload/" + encodeURIComponent(f.name), {
+            method: "POST",
+            body: await f.arrayBuffer()
+          });
+        }
+        document.getElementById("picker").value = "";
+        await refreshVault();
+      } catch (err) {
+        alert("Upload error: " + err);
+      }
+      titleEl.textContent = "Drop files into your Slab";
+    }
+
+    async function openFile(name) {
+      if (isChromeOSMode && storageDirHandle) {
+        const fh = await storageDirHandle.getFileHandle(name), f = await fh.getFile();
+        document.getElementById("modalTitle").textContent = "📄 " + name;
+        const bodyEl = document.getElementById("modalBody"), url = URL.createObjectURL(f);
+        if (f.type.startsWith("image/")) bodyEl.innerHTML = `<img src="${url}" style="max-width:100%;max-height:62vh;border-radius:12px;display:block;margin:auto;" />`;
+        else if (f.type.startsWith("video/")) bodyEl.innerHTML = `<video src="${url}" controls autoplay style="width:100%;max-height:62vh;border-radius:12px;"></video>`;
+        else if (f.type === "application/pdf") bodyEl.innerHTML = `<iframe src="${url}" style="width:100%;height:62vh;border:none;border-radius:12px;"></iframe>`;
+        else bodyEl.textContent = await f.text();
+        document.getElementById("fileModal").style.display = "flex"; return;
+      }
+      const res = await fetch("/api/read/" + encodeURIComponent(name));
+      const data = await res.json();
+      document.getElementById("modalTitle").textContent = "📄 " + name;
+      const bodyEl = document.getElementById("modalBody");
+      if (data.type === "image") {
+        bodyEl.innerHTML = `<img src="${data.url}" style="max-width:100%;max-height:62vh;border-radius:12px;display:block;margin:auto;" />`;
+      } else if (data.type === "video") {
+        bodyEl.innerHTML = `<video src="${data.url}" controls autoplay style="width:100%;max-height:62vh;border-radius:12px;background:#000;display:block;margin:auto;"></video>`;
+      } else if (data.type === "pdf") {
+        bodyEl.innerHTML = `<iframe src="${data.url}" style="width:100%;height:62vh;border:none;border-radius:12px;"></iframe>`;
+      } else if (data.type === "binary") {
+        const kb = (data.size / 1024).toFixed(1);
+        const label = data.ext === ".stl" ? "3D Printable Mesh (.STL)" : `Binary File (${data.ext.toUpperCase()})`;
+        bodyEl.innerHTML = `<div style="text-align:center;padding:32px 16px;">
+          <div style="font-size:40px;margin-bottom:12px;">🧊</div>
+          <div style="font-size:17px;font-weight:700;color:#fff;margin-bottom:6px;">${label}</div>
+          <div style="color:#94a3b8;font-size:13.5px;margin-bottom:20px;">Size: ${kb} KB • Stored intact on your Slab drive</div>
+          <a href="/api/raw/${encodeURIComponent(name)}" download="${name}" style="background:#38bdf8;color:#090d16;text-decoration:none;padding:10px 20px;border-radius:12px;font-weight:700;font-size:13.5px;">Download / Export File</a>
+        </div>`;
+      } else {
+        bodyEl.textContent = data.content || "(Empty file)";
+      }
+      document.getElementById("fileModal").style.display = "flex";
+    }
+
+    async function deleteFile(name) {
+      if (isChromeOSMode && storageDirHandle) { await storageDirHandle.removeEntry(name); return refreshVault(); }
+      await fetch("/api/delete/" + encodeURIComponent(name), { method: "DELETE" });
+      refreshVault();
+    }
+
+    function sendToAI(name) {
+      switchTab("ai", document.querySelectorAll(".tab-btn")[1]);
+      document.getElementById("vaultFileSelect").value = name;
+      document.getElementById("promptInput").focus();
+    }
+
+    async function refreshVault() {
+      if (isChromeOSMode) {
+        document.getElementById("chromeConnectBox").style.display = storageDirHandle ? "none" : "block";
+        const grid = document.getElementById("fileGrid"), sel = document.getElementById("vaultFileSelect");
+        grid.innerHTML = ""; sel.innerHTML = "<option value=\"\">No Slab File Selected</option>";
+        if (!storageDirHandle) return;
+        let count = 0, bytes = 0;
+        for await (const entry of storageDirHandle.values()) {
+          if (entry.kind === "file") {
+            const f = await entry.getFile(); count++; bytes += f.size;
+            const kb = (f.size / 1024).toFixed(1), sn = f.name.replace(/'/g, "\\'");
+            grid.innerHTML += `<div class="file-card"><div><div class="file-name">📄 ${f.name}</div><div class="file-meta">${kb} KB • ChromeOS USB</div></div><div class="file-actions"><button class="btn-sm" onclick="openFile('${sn}')">Open</button><button class="btn-sm ai" onclick="sendToAI('${sn}')">✦ AI</button><button class="btn-sm del" onclick="deleteFile('${sn}')">Delete</button></div></div>`;
+            sel.innerHTML += `<option value="${f.name}">📄 ${f.name}</option>`;
+          }
+        }
+        document.getElementById("diskText").textContent = "ChromeOS External USB Mode";
+        document.getElementById("fileCountText").textContent = `${count} file(s) (${(bytes/1024).toFixed(1)} KB) on Slab drive`;
+        return;
+      }
+      const res = await fetch("/api/files");
+      const data = await res.json();
+      const grid = document.getElementById("fileGrid");
+      const sel = document.getElementById("vaultFileSelect");
+      const currentVal = sel.value;
+
+      grid.innerHTML = "";
+      sel.innerHTML = '<option value="">No Slab File Selected</option>';
+
+      data.files.forEach(f => {
+        const kb = (f.size / 1024).toFixed(1);
+        const safeName = f.name.replace(/'/g, "\\'");
+        grid.innerHTML += `
+          <div class="file-card">
+            <div>
+              <div class="file-name">📄 ${f.name}</div>
+              <div class="file-meta">${kb} KB • Stored Locally</div>
+            </div>
+            <div class="file-actions">
+              <button class="btn-sm" onclick="openFile('${safeName}')">Open</button>
+              <button class="btn-sm ai" onclick="sendToAI('${safeName}')">✦ AI</button>
+              <button class="btn-sm del" onclick="deleteFile('${safeName}')">Delete</button>
+            </div>
+          </div>`;
+        sel.innerHTML += `<option value="${f.name}">📄 ${f.name}</option>`;
+      });
+      sel.value = currentVal;
+
+      const gbUsed = (data.disk.used / 1e9).toFixed(2);
+      const gbTotal = (data.disk.total / 1e9).toFixed(1);
+      const pct = Math.min(100, Math.max(1, ((data.disk.used / data.disk.total) * 100).toFixed(1)));
+      const vMB = data.vault_bytes >= 1e6 ? (data.vault_bytes / 1e6).toFixed(2) + " MB" : (data.vault_bytes / 1024).toFixed(1) + " KB";
+      document.getElementById("diskText").textContent = `${gbUsed} GB / ${gbTotal} GB Used`;
+      document.getElementById("diskFill").style.width = pct + "%";
+      document.getElementById("fileCountText").textContent = `${data.files.length} file(s) (${vMB}) stored locally on your Slab drive`;
+    }
+
+    function updateNetworkStatus() {
+      const netEl = document.getElementById("netModeLabel");
+      if (!navigator.onLine) {
+        netEl.textContent = "100% Air-Gapped (Wi-Fi / Internet Off)";
+        netEl.style.color = "var(--mint)";
+      } else {
+        netEl.textContent = "Local-Only AI (Host Wi-Fi Still On)";
+        netEl.style.color = "#fbbf24";
+      }
+    }
+    window.addEventListener("online", updateNetworkStatus);
+    window.addEventListener("offline", updateNetworkStatus);
+
+    async function connectSlabFolder() {
+      try {
+        slabDirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+        try { storageDirHandle = await slabDirHandle.getDirectoryHandle("storage", { create: true }); }
+        catch (e) { storageDirHandle = slabDirHandle; }
+        document.getElementById("chromeConnectBox").style.display = "none";
+        refreshVault();
+        initWebLLM();
+      } catch (e) { alert("Please select the VaultOS folder on your USB drive."); }
+    }
+
+    async function initWebLLM() {
+      const pill = document.getElementById("statusPill");
+      const modelEl = document.getElementById("modelLabel");
+      if (!slabDirHandle) {
+        pill.textContent = "● Click Connect VaultOS Folder";
+        modelEl.textContent = "Waiting for VaultOS folder selection";
+        return;
+      }
+      try {
+        pill.textContent = "● Reading Engine from USB...";
+        async function findFile(dir, targetName) {
+          for await (const entry of dir.values()) {
+            if (entry.kind === "file" && entry.name === targetName) return await entry.getFile();
+            if (entry.kind === "directory") {
+              const found = await findFile(entry, targetName);
+              if (found) return found;
+            }
+          }
+          return null;
+        }
+        const binDir = await slabDirHandle.getDirectoryHandle("bin");
+        const webDir = await binDir.getDirectoryHandle("web");
+        const wasmFile = await findFile(webDir, "wllama.wasm");
+        if (!wasmFile) throw new Error("Missing wllama.wasm inside VaultOS/bin/web");
+        const wasmUrl = URL.createObjectURL(wasmFile);
+
+        const idxFile = await findFile(webDir, "wllama-bundle.js");
+        if (!idxFile) throw new Error("Missing wllama-bundle.js inside VaultOS/bin/web");
+        const code = await idxFile.text();
+        const modUrl = URL.createObjectURL(new Blob([code], { type: "application/javascript" }));
+        const { Wllama } = await import(modUrl);
+
+        const wllama = new Wllama({
+          "single-thread/wllama.wasm": wasmUrl,
+          "multi-thread/wllama.wasm": wasmUrl,
+          "default": wasmUrl
+        });
+        pill.textContent = "● Reading 770MB from USB (Wait ~30s)...";
+        modelEl.textContent = "Copying Llama 3.2 1B into Chromebook RAM...";
+        const modelsDir = await slabDirHandle.getDirectoryHandle("web_models");
+        const modelFileHandle = await modelsDir.getFileHandle("Llama-3.2-1B-Instruct-Q4_K_M.gguf");
+        const modelBlob = await modelFileHandle.getFile();
+        await wllama.loadModel([modelBlob], {
+          n_ctx: 1024,
+          n_batch: 128,
+          n_threads: 1
+        });
+        webEngine = wllama;
+        activeModel = "Llama-3.2-1B (ChromeOS CPU)";
+        modelEl.textContent = activeModel;
+        modelEl.style.color = "var(--mint)";
+        pill.textContent = "● Air-Gapped • ChromeOS Ready";
+        pill.style.color = "var(--mint)";
+      } catch (e) {
+        pill.textContent = "● ChromeOS Error (See Settings)";
+        modelEl.textContent = "Error: " + (e.message || e);
+      }
+    }
+
+    async function checkEngine() {
+      if (isChromeOSMode) {
+        updateNetworkStatus();
+        if (!slabDirHandle) {
+          document.getElementById("statusPill").textContent = "● Click Connect VaultOS Folder";
+          document.getElementById("modelLabel").textContent = "Click Connect VaultOS Folder in Files tab";
+        }
+        return;
+      }
+      updateNetworkStatus();
+      const pill = document.getElementById("statusPill");
+      const modelEl = document.getElementById("modelLabel");
+      try {
+        const [tagsRes, psRes] = await Promise.all([
+          fetch("http://localhost:11434/api/tags"),
+          fetch("http://localhost:11434/api/ps")
+        ]);
+        const tagsData = await tagsRes.json();
+        const psData = await psRes.json();
+        if (tagsData.models && tagsData.models.length) {
+          const names = tagsData.models.map(m => m.name);
+          const match = targetTags.map(tag => names.find(n => n.toLowerCase().includes(tag))).find(Boolean);
+          activeModel = match || names[0];
+        }
+
+        const loadedModels = psData.models || [];
+        if (loadedModels.length > 0) {
+          const ramGB = (loadedModels[0].size_vram || loadedModels[0].size || 0) / 1e9;
+          const ramTxt = ramGB > 0 ? ` • ${ramGB.toFixed(1)} GB in RAM` : " • Active in RAM";
+          modelEl.textContent = loadedModels[0].name + ramTxt;
+          modelEl.style.color = "var(--mint)";
+          pill.textContent = navigator.onLine ? "● AI Active in RAM" : "● Air-Gapped • AI Active in RAM";
+          pill.style.color = "var(--mint)";
+        } else {
+          modelEl.textContent = activeModel + " (Standby on Drive)";
+          modelEl.style.color = "var(--accent)";
+          pill.textContent = navigator.onLine ? "● Local AI Standby" : "● Air-Gapped • AI Standby";
+          pill.style.color = "var(--accent)";
+        }
+      } catch (e) {
+        modelEl.textContent = "Engine Offline / Starting...";
+        modelEl.style.color = "#fbbf24";
+        pill.textContent = "● Starting Local AI...";
+        pill.style.color = "#fbbf24";
+      }
+      setTimeout(checkEngine, 3000);
+    }
+
+    function addMsg(role, text) {
+      const h = document.getElementById("hero"); if (h) h.remove();
+      const div = document.createElement("div");
+      div.className = "msg " + role; div.textContent = text;
+      const box = document.getElementById("chatBox");
+      box.appendChild(div); box.scrollTop = box.scrollHeight;
+      return div;
+    }
+
+    function resetChat() {
+      chatHistory = [];
+      document.getElementById("chatBox").innerHTML = '<div class="hero" id="hero"><h1>Offline Intelligence.</h1><p>Select any file from your Slab below or ask any question completely offline.</p></div>';
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById("promptInput");
+      const text = input.value.trim(); if (!text) return;
+      input.value = "";
+      const selectedFile = document.getElementById("vaultFileSelect").value;
+      let context = "";
+      if (selectedFile) {
+        const fRes = await fetch("/api/read/" + encodeURIComponent(selectedFile));
+        const fData = await fRes.json();
+        context = `\n[Slab File: ${selectedFile}]\n${fData.content || "(Binary file)"}\n`;
+      }
+
+      addMsg("user", selectedFile ? `[📄 ${selectedFile}] ${text}` : text);
+      const aiDiv = addMsg("ai", "");
+
+      const sysMsg = {
+        role: "system",
+        content: "You are SlateOS, a brilliant, helpful, and friendly offline AI assistant. Remember the full conversation history naturally. Answer any general knowledge, coding, writing, or brainstorming question directly and thoroughly using your own intelligence—never claim you need a file attached unless the user specifically asks about a document. If a Slab file is attached below, use it to answer accurately."
+      };
+
+      chatHistory.push({ role: "user", content: context ? `${context}\nUser: ${text}` : text });
+      if (chatHistory.length > 20) chatHistory = chatHistory.slice(-20);
+
+      let fullReply = "";
+      try {
+        if (isChromeOSMode) {
+          if (!webEngine) { aiDiv.textContent = "Click Connect VaultOS Folder in the Files tab first to load the offline AI model."; return; }
+          fullReply = await webEngine.createChatCompletion([sysMsg, ...chatHistory], { nPredict: 512, sampling: { temp: 0.7 }, onNewToken: (t, p, cur) => { aiDiv.textContent = cur; document.getElementById("chatBox").scrollTop = document.getElementById("chatBox").scrollHeight; } });
+          aiDiv.textContent = fullReply; if (fullReply) chatHistory.push({ role: "assistant", content: fullReply }); return;
+        }
+        const res = await fetch("http://localhost:11434/api/chat", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ model: activeModel, messages: [sysMsg, ...chatHistory], stream: true })
+        });
+        const reader = res.body.getReader(), dec = new TextDecoder();
+        while (true) {
+          const { done, value } = await reader.read(); if (done) break;
+          for (const line of dec.decode(value).split("\n").filter(Boolean)) {
+            const j = JSON.parse(line);
+            const tok = (j.message && j.message.content) ? j.message.content : (j.error || "");
+            fullReply += tok;
+            aiDiv.textContent = fullReply;
+            document.getElementById("chatBox").scrollTop = document.getElementById("chatBox").scrollHeight;
+          }
+        }
+        if (fullReply) chatHistory.push({ role: "assistant", content: fullReply });
+      } catch (e) { aiDiv.textContent = "Could not reach Ollama engine."; }
+    }
+
+    async function runBenchmark() {
+      if (isChromeOSMode) {
+        const ram = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4;
+        const tier = ram <= 4 ? "Slab Lite" : ram <= 8 ? "Slab Core" : "Slab Pro";
+        document.getElementById("benchLabel").textContent = `~${ram} GB RAM • ${cores} Cores (${tier} • ChromeOS)`; return;
+      }
+      try {
+        const res = await fetch("/api/benchmark");
+        const b = await res.json();
+        targetTags = b.target_tags || targetTags;
+        document.getElementById("benchLabel").textContent = `${b.ram_gb} GB RAM • ${b.cores} Cores (${b.tier})`;
+      } catch (e) {}
+    }
+
+    if ("serviceWorker" in navigator && window.location.protocol === "https:") { navigator.serviceWorker.register("./sw.js").catch(()=>{}); }
+    runBenchmark();
+    checkEngine();
+    refreshVault();
+  </script>
+</body>
+</html>
